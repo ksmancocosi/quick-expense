@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW" data-theme="flat">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#F5F7FA" id="meta-theme-color" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="description" content="按第一個數字自動定位、依地點與時段猜品項的 Android 極速記帳 PWA，支援現代平面／極簡黑白切換與 Google 試算表同步。" />
+  <title>極速記帳 Quick Expense</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand-group">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="currentColor"><polygon points="13 2 4 14 11 14 9 22 20 10 13 10"/></svg>
+        </div>
+        <div class="brand-text">
+          <span class="brand-title">極速記帳</span>
+          <span class="today-pill" id="today-total-pill">今日 $0</span>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button type="button" class="pill-btn sync-pill" id="btn-open-sync" aria-label="Google 試算表同步設定">
+          <span class="sync-dot" id="sync-dot"></span>
+          <span id="sync-status-label">試算表</span>
+        </button>
+        <button type="button" class="pill-btn theme-pill" id="btn-toggle-theme" aria-label="切換風格主題">
+          <span id="theme-toggle-label">現代平面</span>
+        </button>
+        <button type="button" class="pill-btn icon-pill-btn" id="btn-open-settings" aria-label="設定與智慧記憶管理" title="設定">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Views -->
+    <main class="main-content">
+      <!-- VIEW 1: Quick Entry -->
+      <section class="view view-entry active" id="view-entry" aria-label="極速記帳">
+        <!-- Amount + Context Card -->
+        <div class="entry-card">
+          <div class="context-row">
+            <button type="button" class="loc-chip" id="btn-location" aria-label="地點設定">
+              <span class="loc-dot" id="loc-dot"></span>
+              <span class="loc-text" id="loc-text">按第一個數字自動定位</span>
+            </button>
+            <span class="slot-badge" id="slot-badge">午餐時段</span>
+          </div>
+
+          <div class="amount-area">
+            <div class="amount-row">
+              <span class="currency-sign">$</span>
+              <span class="amount-value" id="amount-display" data-empty="true">0</span>
+            </div>
+            <div class="expr-preview" id="expr-preview" hidden></div>
+          </div>
+
+          <div class="item-input-row">
+            <input
+              type="text"
+              id="item-input"
+              class="item-input"
+              placeholder="品項（點下方猜測，或直接輸入）"
+              autocomplete="off"
+              enterkeyhint="done"
+            />
+            <button type="button" class="icon-mini-btn" id="btn-clear-item" hidden aria-label="清除品項">×</button>
+            <button type="button" class="icon-mini-btn" id="btn-note-toggle" aria-label="新增備註" title="備註">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+            </button>
+          </div>
+
+          <div class="note-row" id="note-row" hidden>
+            <input type="text" id="note-input" class="note-input" placeholder="備註（選填，如：刷卡、代墊、發票）" autocomplete="off" />
+          </div>
+        </div>
+
+        <!-- Smart Prediction Strip -->
+        <div class="predict-section">
+          <div class="predict-header">
+            <span class="predict-title">猜你想記</span>
+            <span class="predict-reason" id="predict-reason">依時段推薦</span>
+          </div>
+          <div class="predict-strip-row">
+            <div class="predict-strip" id="predict-strip" role="list" aria-label="智慧推薦品項"></div>
+            <button
+              type="button"
+              class="predict-edit-btn"
+              id="btn-edit-smart-memory"
+              aria-label="管理智慧按鈕記憶"
+              title="管理智慧按鈕記憶（也可長按任一按鈕編輯）"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- 11 Categories Grid -->
+        <div class="category-grid" id="category-grid" role="radiogroup" aria-label="消費分類"></div>
+
+        <!-- Custom Numeric Keypad -->
+        <div class="keypad" id="keypad" role="group" aria-label="數字鍵盤">
+          <button type="button" class="key" data-key="7">7</button>
+          <button type="button" class="key" data-key="8">8</button>
+          <button type="button" class="key" data-key="9">9</button>
+          <button type="button" class="key key-op" data-key="backspace" aria-label="倒退">⌫</button>
+
+          <button type="button" class="key" data-key="4">4</button>
+          <button type="button" class="key" data-key="5">5</button>
+          <button type="button" class="key" data-key="6">6</button>
+          <button type="button" class="key key-op" data-key="+" aria-label="加">＋</button>
+
+          <button type="button" class="key" data-key="1">1</button>
+          <button type="button" class="key" data-key="2">2</button>
+          <button type="button" class="key" data-key="3">3</button>
+          <button type="button" class="key key-op" data-key="-" aria-label="減">−</button>
+
+          <button type="button" class="key" data-key="00">00</button>
+          <button type="button" class="key" data-key="0">0</button>
+          <button type="button" class="key" data-key=".">.</button>
+          <button type="button" class="key key-submit" data-key="submit" id="btn-submit">記一筆</button>
+        </div>
+      </section>
+
+      <!-- VIEW 2: History -->
+      <section class="view view-history" id="view-history" aria-label="消費明細">
+        <div class="panel-header">
+          <div>
+            <div class="panel-kicker">本月支出</div>
+            <div class="panel-big-num" id="history-month-total">$0</div>
+          </div>
+          <div class="panel-meta">
+            <span id="history-count-label">0 筆紀錄</span>
+            <button type="button" class="small-action-btn" id="btn-quick-sync">立即同步</button>
+          </div>
+        </div>
+
+        <div class="filter-bar">
+          <input type="search" id="history-search" class="search-input" placeholder="搜尋品項、地點或備註…" />
+          <div class="filter-chips" id="history-category-filters"></div>
+        </div>
+
+        <div class="history-list" id="history-list"></div>
+      </section>
+
+      <!-- VIEW 3: Stats & Places -->
+      <section class="view view-stats" id="view-stats" aria-label="消費統計">
+        <div class="month-nav">
+          <button type="button" class="nav-arrow" id="btn-prev-month" aria-label="上個月">‹</button>
+          <span class="month-label" id="stats-month-label">2026-12</span>
+          <button type="button" class="nav-arrow" id="btn-next-month" aria-label="下個月">›</button>
+        </div>
+
+        <div class="stats-summary-grid">
+          <div class="stat-box">
+            <span class="stat-label">本月總計</span>
+            <span class="stat-val" id="stats-total">$0</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">消費筆數</span>
+            <span class="stat-val" id="stats-count">0</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">日均花費</span>
+            <span class="stat-val" id="stats-daily">$0</span>
+          </div>
+        </div>
+
+        <div class="section-card">
+          <h2 class="section-heading">11 項分類占比</h2>
+          <div class="bar-list" id="stats-bars"></div>
+        </div>
+
+        <div class="section-card">
+          <div class="section-head-row">
+            <h2 class="section-heading">地點記憶（智慧猜品項依據）</h2>
+            <span class="muted-count" id="places-count">0 處</span>
+          </div>
+          <div class="places-list" id="places-list"></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Navigation -->
+    <nav class="bottom-nav" aria-label="主導覽">
+      <button type="button" class="nav-tab active" data-view="entry">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 4 14 11 14 9 22 20 10 13 10"/></svg>
+        <span>記帳</span>
+      </button>
+      <button type="button" class="nav-tab" data-view="history">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg>
+        <span>明細</span>
+      </button>
+      <button type="button" class="nav-tab" data-view="stats">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10"/><path d="M12 20V4"/><path d="M20 20v-7"/></svg>
+        <span>統計</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- MODAL: Settings, Smart Memory & Sync -->
+  <div class="sheet-backdrop" id="modal-sync" hidden>
+    <div class="sheet-dialog" role="dialog" aria-modal="true" aria-labelledby="sync-modal-title">
+      <div class="sheet-header">
+        <h2 id="sync-modal-title">⚙️ 設定與同步</h2>
+        <button type="button" class="sheet-close" data-close="modal-sync" aria-label="關閉">×</button>
+      </div>
+      <div class="sheet-body" id="settings-sheet-body">
+        <!-- Quick Preferences -->
+        <div class="pref-group">
+          <label class="toggle-row">
+            <span>
+              <strong>按第一個數字自動定位</strong>
+              <small>按下第一個金額數字時自動抓取 GPS 並依地點猜品項</small>
+            </span>
+            <input type="checkbox" id="pref-auto-geo" />
+          </label>
+          <label class="toggle-row">
+            <span>
+              <strong>按鍵觸覺震動</strong>
+              <small>Android 鍵盤點擊與儲存回饋</small>
+            </span>
+            <input type="checkbox" id="pref-haptic" />
+          </label>
+        </div>
+
+        <!-- Smart Memory Management -->
+        <div class="sync-card smart-memory-card" id="smart-memory-card">
+          <div class="sync-card-head">
+            <strong>智慧記憶管理</strong>
+            <span class="muted-count" id="smart-memory-count">0 項</span>
+          </div>
+          <p class="sync-desc">
+            管理主畫面「猜你想記」的推薦按鈕。修改或刪除只影響按鈕推薦，<strong>不會更動已記帳目或 Google 試算表</strong>，下次同步或開啟也不會復活。
+          </p>
+
+          <form class="smart-add-form" id="smart-add-form">
+            <select id="smart-add-category" aria-label="新增項目分類"></select>
+            <input
+              type="text"
+              id="smart-add-item"
+              placeholder="常用項目（如冰美式）"
+              autocomplete="off"
+              maxlength="40"
+            />
+            <input
+              type="number"
+              id="smart-add-amount"
+              class="smart-add-amt"
+              inputmode="decimal"
+              step="any"
+              min="0"
+              placeholder="$金額"
+              aria-label="建議金額（選填）"
+            />
+            <button type="submit" class="btn-primary smart-add-btn" id="btn-smart-add">新增</button>
+          </form>
+
+          <div class="smart-tabs" role="tablist" aria-label="智慧記憶檢視切換">
+            <button type="button" class="smart-tab active" data-smart-tab="remembered" id="smart-tab-remembered" role="tab" aria-selected="true">
+              已記憶 (0)
+            </button>
+            <button type="button" class="smart-tab" data-smart-tab="defaults" id="smart-tab-defaults" role="tab" aria-selected="false">
+              系統預設 (0)
+            </button>
+          </div>
+
+          <div class="smart-memory-list" id="smart-memory-list"></div>
+
+          <details class="setup-guide smart-hidden-box" id="smart-hidden-details" hidden>
+            <summary id="smart-hidden-summary">已隱藏 0 個項目（不會自動復活）</summary>
+            <div class="smart-hidden-list" id="smart-hidden-list"></div>
+          </details>
+        </div>
+
+        <!-- Google Sheet Card -->
+        <div class="sync-card" id="sync-sheet-card">
+          <div class="sync-card-head">
+            <strong>我的同步試算表</strong>
+            <a id="link-open-sheet" href="#" target="_blank" rel="noopener noreferrer" class="text-link">開啟試算表 ↗</a>
+          </div>
+          <p class="sync-desc">
+            已為你建好含「記帳明細」、「分類統計」（自動公式）與「地點記憶」的 Google 試算表。只要貼入 Apps Script 即可免 OAuth 過期、背景離線排隊自動同步。
+          </p>
+
+          <details class="setup-guide">
+            <summary>30 秒啟用同步教學（點此展開）</summary>
+            <ol>
+              <li>點右上角「開啟試算表 ↗」開啟你的「極速記帳 Quick Expense」</li>
+              <li>點上方選單「擴充功能」→「Apps Script」</li>
+              <li>點下方「複製 Apps Script 程式碼」並完整覆蓋貼上、儲存</li>
+              <li>點右上角「部署」→「新增部署作業」→ 類型選「網頁應用程式」</li>
+              <li>執行身分選「我」，存取權選「所有人」，複製網頁應用程式網址貼到下方即可！</li>
+            </ol>
+          </details>
+
+          <button type="button" class="btn-secondary full-width" id="btn-copy-script">複製 Apps Script 程式碼（Code.gs）</button>
+
+          <div class="form-field">
+            <label for="input-sync-url">Apps Script 網頁應用程式網址</label>
+            <input type="url" id="input-sync-url" placeholder="https://script.google.com/macros/s/.../exec" />
+          </div>
+
+          <div class="form-field">
+            <label for="input-sync-token">自訂密鑰 Token（選填，需與 Code.gs 一致）</label>
+            <input type="text" id="input-sync-token" placeholder="留空表示不啟用密鑰" />
+          </div>
+
+          <div class="sync-info-line" id="sync-detail-status">尚未連線 · 本機資料已自動保存</div>
+
+          <div class="btn-row">
+            <button type="button" class="btn-secondary" id="btn-test-sync">測試連線</button>
+            <button type="button" class="btn-primary" id="btn-push-sync">立即上傳同步</button>
+          </div>
+          <button type="button" class="btn-ghost full-width" id="btn-pull-sync">從 Google 試算表拉回並合併資料</button>
+        </div>
+
+        <!-- Backup -->
+        <div class="backup-row">
+          <button type="button" class="btn-secondary" id="btn-export-csv">匯出 CSV</button>
+          <button type="button" class="btn-secondary" id="btn-export-json">匯出 JSON 備份</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Location Picker / Rename -->
+  <div class="sheet-backdrop" id="modal-location" hidden>
+    <div class="sheet-dialog" role="dialog" aria-modal="true" aria-labelledby="loc-modal-title">
+      <div class="sheet-header">
+        <h2 id="loc-modal-title">目前地點設定</h2>
+        <button type="button" class="sheet-close" data-close="modal-location" aria-label="關閉">×</button>
+      </div>
+      <div class="sheet-body">
+        <div class="loc-status-box" id="loc-modal-coords">尚未取得 GPS 座標</div>
+        <div class="btn-row">
+          <button type="button" class="btn-primary" id="btn-relocate">重新 GPS 定位</button>
+          <button type="button" class="btn-secondary" id="btn-clear-loc">清除地點</button>
+        </div>
+        <div class="form-field">
+          <label for="input-place-name">自訂或修改此處地點名稱（會自動記憶）</label>
+          <div class="inline-field">
+            <input type="text" id="input-place-name" placeholder="例如：公司樓下 7-11、巷口早餐店" />
+            <button type="button" class="btn-primary" id="btn-apply-place">套用</button>
+          </div>
+        </div>
+        <div class="saved-places-picker" id="saved-places-picker"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Edit Expense -->
+  <div class="sheet-backdrop" id="modal-edit" hidden>
+    <div class="sheet-dialog" role="dialog" aria-modal="true" aria-labelledby="edit-modal-title">
+      <div class="sheet-header">
+        <h2 id="edit-modal-title">編輯消費紀錄</h2>
+        <button type="button" class="sheet-close" data-close="modal-edit" aria-label="關閉">×</button>
+      </div>
+      <div class="sheet-body">
+        <input type="hidden" id="edit-id" />
+        <div class="form-grid-2">
+          <div class="form-field">
+            <label for="edit-amount">金額</label>
+            <input type="number" id="edit-amount" inputmode="decimal" step="any" min="0" />
+          </div>
+          <div class="form-field">
+            <label for="edit-category">分類</label>
+            <select id="edit-category"></select>
+          </div>
+        </div>
+        <div class="form-field">
+          <label for="edit-item">品項</label>
+          <input type="text" id="edit-item" />
+        </div>
+        <div class="form-grid-2">
+          <div class="form-field">
+            <label for="edit-date">日期</label>
+            <input type="date" id="edit-date" />
+          </div>
+          <div class="form-field">
+            <label for="edit-time">時間</label>
+            <input type="time" id="edit-time" />
+          </div>
+        </div>
+        <div class="form-field">
+          <label for="edit-place">地點</label>
+          <input type="text" id="edit-place" />
+        </div>
+        <div class="form-field">
+          <label for="edit-note">備註</label>
+          <input type="text" id="edit-note" />
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn-danger" id="btn-delete-expense">刪除</button>
+          <button type="button" class="btn-primary" id="btn-save-edit">儲存修改</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Edit Smart Button Item -->
+  <div class="sheet-backdrop sheet-backdrop-top" id="modal-smart-item" hidden>
+    <div class="sheet-dialog" role="dialog" aria-modal="true" aria-labelledby="smart-item-modal-title">
+      <div class="sheet-header">
+        <h2 id="smart-item-modal-title">編輯智慧按鈕</h2>
+        <button type="button" class="sheet-close" data-close="modal-smart-item" aria-label="關閉">×</button>
+      </div>
+      <div class="sheet-body">
+        <p class="sync-desc">
+          此修改只影響主畫面智慧推薦按鈕，<strong>不會更動已記帳目或 Google 試算表</strong>。
+        </p>
+        <div class="form-field">
+          <label for="smart-edit-item">項目名稱</label>
+          <input type="text" id="smart-edit-item" maxlength="40" autocomplete="off" />
+        </div>
+        <div class="form-grid-2">
+          <div class="form-field">
+            <label for="smart-edit-category">分類</label>
+            <select id="smart-edit-category"></select>
+          </div>
+          <div class="form-field">
+            <label for="smart-edit-amount">建議金額（選填）</label>
+            <input type="number" id="smart-edit-amount" inputmode="decimal" step="any" min="0" placeholder="留空不指定" />
+          </div>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn-danger" id="btn-smart-edit-delete">從推薦移除</button>
+          <button type="button" class="btn-primary" id="btn-smart-edit-save">儲存修改</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div class="toast" id="toast" hidden role="status" aria-live="polite">
+    <span id="toast-msg"></span>
+    <button type="button" class="toast-action" id="toast-action" hidden>復原</button>
+  </div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
